@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="220" viewBox="0 0 330 220" role="img" aria-labelledby="title">
+  <title id="title">Article style with readable inline level labels</title>
+  <!-- SCREEN: Narrow Org prose column. STORY: authoring/org/org-article-style.
+       STATE: Insufficient left margin; inline labels use one compact prefix. -->
+  <rect width="330" height="220" fill="#0d0e1c"/>
+  <use href="components.svg#organism-org-article-style-headings" x="36" y="18" width="300" height="180"/>
+  <use href="components.svg#organism-org-article-style-prose" x="14" y="18" width="300" height="180"/>
+  <g font-family="Ubuntu Mono, monospace" font-size="14" fill="#a0aea8">
+    <text x="14" y="86">H1</text>
+    <text x="14" y="150">H4</text>
+    <text x="14" y="184">H5</text>
+  </g>
+</svg>

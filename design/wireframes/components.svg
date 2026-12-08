@@ -253,5 +253,18 @@
         <text y="86"><tspan fill="#9ba5ba">†</tspan> Traditional footnote body.</text>
       </g>
     </symbol>
+    <symbol id="organism-org-article-style-headings" viewBox="0 0 300 180">
+      <g font-family="ETBembo, Georgia, serif" fill="#B9DCCD">
+        <text y="68" font-size="25" font-weight="bold">Observations</text>
+        <text y="132" font-size="20" font-weight="600">Second visit</text>
+        <text y="166" font-size="18">Further reading</text>
+      </g>
+    </symbol>
+    <symbol id="organism-org-article-style-prose" viewBox="0 0 300 180">
+      <g font-family="ETBembo, Georgia, serif" fill="#dce8e2">
+        <text y="28" font-size="29" font-weight="bold" fill="#B9DCCD">Field notes</text>
+        <text y="96" font-size="18">See the <tspan fill="#88b8ac" text-decoration="underline">source notes</tspan>.</text>
+      </g>
+    </symbol>
   </defs>
 </svg>
