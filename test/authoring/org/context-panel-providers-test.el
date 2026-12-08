@@ -7,10 +7,28 @@
 
 (require 'ert)
 (require 'cl-lib)
+(require 'face-remap)
 (require 'org-comments)
 (require 'cp-org-marginalia-context-panel)
 (require 'test-helpers)
 (require 'org/context-panel)
+(require 'org/authoring)
+
+(ert-deftest hub/org-proportional-type-follows-graphical-file-editing ()
+  "Use proportional text in graphical documents, not temporary or TTY Org."
+  (dolist (case '((t "/tmp/writing.org" t) (t nil nil) (nil "/tmp/writing.org" nil)))
+    (pcase-let ((`(,graphical ,file ,expected) case))
+      (with-temp-buffer
+	(setq buffer-file-name file)
+	(insert "* A heading\nA paragraph with ordinary prose.\n")
+	(let ((original (buffer-string)))
+	  (set-buffer-modified-p nil)
+	  (cl-letf (((symbol-function 'display-graphic-p) (lambda (&optional _) graphical)))
+	    (org-mode))
+	  (should (eq (not (null (memq 'variable-pitch (cdr (assq 'default face-remapping-alist)))))
+		      expected))
+	  (should (equal (buffer-string) original))
+	  (should-not (buffer-modified-p)))))))
 
 (ert-deftest hub/context-panel-bottom-focus-lands-in-copilot-input ()
   "The existing down-focus command enters the composer, not its footer."
@@ -143,12 +161,14 @@
 	    (setq source (find-file-noselect file))
 	    (switch-to-buffer source)
 	    (let ((content (buffer-string)))
-	      (call-interactively opener)
+	      (cl-letf (((symbol-function 'display-graphic-p) (lambda (&optional _) t)))
+		(call-interactively opener))
 	      (should (context-panels-registered-provider 'comments))
 	      (should (context-panels-registered-provider 'marginalia))
 	      (let ((panel context-panels-side-panel-buffer))
 		(should (get-buffer-window panel))
 		(with-current-buffer panel
+		  (should (memq 'variable-pitch (cdr (assq 'default face-remapping-alist))))
 		  (should-not truncate-lines)
 		  (should word-wrap)
 		  (goto-char (point-min))

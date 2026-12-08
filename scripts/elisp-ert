@@ -134,7 +134,7 @@ if [ -d "$context_panels_path" ]; then
   context_panels_load_args=("-L" "$context_panels_path")
 fi
 straight_load_args=()
-for package in compat transient cond-let llama magit-section; do
+for package in compat transient cond-let llama magit-section org-modern; do
   if [ -d "$straight_build_path/$package" ]; then
     straight_load_args+=("-L" "$straight_build_path/$package")
   fi

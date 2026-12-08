@@ -10,6 +10,35 @@
 (require 'hub-org-callout)
 (require 'subr-x)
 
+(defun hub/org-setup-proportional-text ()
+  "Use proportional prose when visiting an Org file in graphical Emacs."
+  (when (and buffer-file-name (display-graphic-p))
+    (variable-pitch-mode 1)))
+
+(add-hook 'org-mode-hook #'hub/org-setup-proportional-text)
+
+(with-eval-after-load 'org-modern
+  ;; Match the fixed-pitch family without overriding the labels' size or weight.
+  (let ((family (face-attribute 'fixed-pitch :family nil 'default)))
+    (dolist (face '(org-modern-todo org-modern-done org-modern-tag))
+      (set-face-attribute face nil :family family))))
+
+(defun hub/org-toggle-task-styling ()
+  "Toggle Org Modern TODO labels, tags, and checkboxes in this buffer."
+  (interactive)
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Task styling is only available in Org buffers"))
+  (require 'org-modern)
+  (if (bound-and-true-p org-modern-mode)
+      (org-modern-mode -1)
+    (dolist (option '(org-modern-star org-modern-hide-stars org-modern-timestamp
+				      org-modern-table org-modern-priority org-modern-list
+				      org-modern-horizontal-rule org-modern-block-name
+				      org-modern-block-fringe org-modern-keyword org-modern-footnote
+				      org-modern-internal-target org-modern-radio-target org-modern-progress))
+      (set (make-local-variable option) nil))
+    (org-modern-mode 1)))
+
 (defconst hub/org-confluence-status-colours
   '("Grey" "Red" "Yellow" "Green" "Blue" "Purple")
   "Confluence status colours offered by Org authoring shortcuts.")
