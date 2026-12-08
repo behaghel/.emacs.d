@@ -8,6 +8,7 @@
 (require 'hub-utils)
 
 (require 'hub-org-callout)
+(require 'face-remap)
 (require 'subr-x)
 
 (defun hub/org-setup-proportional-text ()
@@ -23,21 +24,152 @@
     (dolist (face '(org-modern-todo org-modern-done org-modern-tag))
       (set-face-attribute face nil :family family))))
 
+(defvar-local hub/org--task-styling nil
+  "Whether to preview Org Modern task markup in this buffer.")
+
+(defvar-local hub/org--article-headings nil
+  "Whether to hide the full heading prefix in this buffer.")
+
+(defface hub/org-article-ink
+  '((((class color) (background light)) :foreground "#18312D")
+    (((class color) (background dark)) :foreground "#DCE8E2"))
+  "Prose ink of the personal article palette."
+  :group 'org)
+
+(defface hub/org-article-heading-ink
+  '((((class color) (background light)) :foreground "#2E514B")
+    (((class color) (background dark)) :foreground "#B9DCCD"))
+  "Quiet green ink shared by article headings at every level."
+  :group 'org)
+
+(defface hub/org-article-accent
+  '((((class color) (background light)) :foreground "#3D7A70")
+    (((class color) (background dark)) :foreground "#88B8AC"))
+  "Article accent for links and note markers."
+  :group 'org)
+
+(defface hub/org-article-gutter
+  '((((class color) (background light)) :inherit fixed-pitch :height 0.8 :weight normal :foreground "#64756F")
+    (((class color) (background dark)) :inherit fixed-pitch :height 0.8 :weight normal :foreground "#A0AEA8")
+    (t :inherit fixed-pitch))
+  "Quiet depth label next to an article heading."
+  :group 'org)
+
+(defconst hub/org--article-heading-scale
+  '((org-document-title 1.65 bold)
+    (org-level-1 1.43 bold) (org-level-2 1.26 semibold)
+    (org-level-3 1.18 semibold) (org-level-4 1.10 semibold)
+    (org-level-5 1.0 normal) (org-level-6 1.0 normal)
+    (org-level-7 1.0 normal) (org-level-8 1.0 normal))
+  "Article heading scale relative to the body size.")
+
+(defvar-local hub/org--article-face-cookies nil
+  "Face remappings owned by Article style in this buffer.")
+
+(defvar-local hub/org--article-gutter-layout nil
+  "Window and margin for which the current label capacity was computed.")
+
+(defvar-local hub/org--article-gutter-columns nil
+  "Available label-font columns, or nil outside graphical Article style.")
+
+(defun hub/org--update-article-gutter (window)
+  "Reuse WINDOW's margin, refontifying only when its label capacity changes."
+  ;; Choose one stable layout if the same buffer is shown in several windows.
+  (when (eq window (get-buffer-window (current-buffer) t))
+    (let* ((margin (or (car (window-margins window)) 0))
+	   (char-width (frame-char-width (window-frame window)))
+	   (layout (list window margin char-width text-scale-mode-amount)))
+      (unless (equal layout hub/org--article-gutter-layout)
+	(setq hub/org--article-gutter-layout layout)
+	(let ((columns (/ (* margin char-width)
+			  (max 1 (window-font-width window 'hub/org-article-gutter)))))
+	  (unless (equal columns hub/org--article-gutter-columns)
+	    (setq hub/org--article-gutter-columns columns)
+	    (font-lock-flush)))))))
+
+(defun hub/org--article-heading-display ()
+  "Return the display label for the heading prefix in the current match."
+  (if (not hub/org--article-gutter-columns)
+      ""
+    (let* ((label (format "H%d" (- (match-end 1) (match-beginning 1))))
+	   (padding (- hub/org--article-gutter-columns (length label) 1)))
+      (if (< padding 0)
+	  (propertize (concat label " ") 'face 'hub/org-article-gutter)
+	`((margin left-margin)
+	  ,(propertize (concat (make-string padding ?\s) label)
+		       'face 'hub/org-article-gutter))))))
+
+(defconst hub/org--article-heading-keywords
+  '(("^\\(\\*+\\) " (0 (list 'face nil 'display (hub/org--article-heading-display)))))
+  "Replace heading prefixes for display without marking headings invisible.")
+
+(defun hub/org--update-article-style ()
+  "Apply or remove the graphical Article palette and gutter in this buffer."
+  (mapc #'face-remap-remove-relative hub/org--article-face-cookies)
+  (remove-hook 'pre-redisplay-functions #'hub/org--update-article-gutter t)
+  (setq hub/org--article-face-cookies nil
+	hub/org--article-gutter-layout nil
+	hub/org--article-gutter-columns nil)
+  (when (and hub/org--article-headings (display-graphic-p))
+    (let ((body-size (face-attribute 'default :height nil t))
+	  (family (face-attribute 'variable-pitch :family nil 'default)))
+      (push (face-remap-add-relative 'default 'hub/org-article-ink)
+	    hub/org--article-face-cookies)
+      (dolist (face '(org-link org-footnote))
+	(push (face-remap-add-relative face 'hub/org-article-accent)
+	      hub/org--article-face-cookies))
+      (pcase-dolist (`(,face ,scale ,weight) hub/org--article-heading-scale)
+	(push (face-remap-add-relative face 'hub/org-article-heading-ink
+				       (list :family family :height (round (* body-size scale))
+					     :weight weight))
+	      hub/org--article-face-cookies)))
+    (setq hub/org--article-gutter-columns 0)
+    (when-let* ((window (get-buffer-window (current-buffer) t)))
+      (hub/org--update-article-gutter window))
+    (add-hook 'pre-redisplay-functions #'hub/org--update-article-gutter nil t)))
+
+(defun hub/org--refresh-styling-previews ()
+  "Apply the active styling previews without enabling other Org Modern features."
+  ;; Org Modern constructs its font-lock rules on activation.
+  (font-lock-remove-keywords nil hub/org--article-heading-keywords)
+  (when (bound-and-true-p org-modern-mode)
+    (org-modern-mode -1))
+  (when (or hub/org--task-styling hub/org--article-headings)
+    (dolist (option '(org-modern-star org-modern-hide-stars
+				      org-modern-timestamp org-modern-table
+				      org-modern-priority org-modern-list org-modern-horizontal-rule
+				      org-modern-block-name org-modern-block-fringe org-modern-keyword
+				      org-modern-footnote org-modern-internal-target
+				      org-modern-radio-target org-modern-progress))
+      (set (make-local-variable option) nil))
+    (dolist (option '(org-modern-todo org-modern-tag org-modern-checkbox))
+      (set (make-local-variable option)
+	   (and hub/org--task-styling (default-value option))))
+    (org-modern-mode 1)
+    ;; Org folding skips headings whose first character is invisible.
+    (when hub/org--article-headings
+      (font-lock-add-keywords nil hub/org--article-heading-keywords 'append))))
+
 (defun hub/org-toggle-task-styling ()
   "Toggle Org Modern TODO labels, tags, and checkboxes in this buffer."
   (interactive)
   (unless (derived-mode-p 'org-mode)
     (user-error "Task styling is only available in Org buffers"))
   (require 'org-modern)
-  (if (bound-and-true-p org-modern-mode)
-      (org-modern-mode -1)
-    (dolist (option '(org-modern-star org-modern-hide-stars org-modern-timestamp
-				      org-modern-table org-modern-priority org-modern-list
-				      org-modern-horizontal-rule org-modern-block-name
-				      org-modern-block-fringe org-modern-keyword org-modern-footnote
-				      org-modern-internal-target org-modern-radio-target org-modern-progress))
-      (set (make-local-variable option) nil))
-    (org-modern-mode 1)))
+  (setq hub/org--task-styling (not hub/org--task-styling))
+  (hub/org--refresh-styling-previews))
+
+(defun hub/org-toggle-article-headings ()
+  "Toggle Article typography and heading labels without changing Org source."
+  (interactive)
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Article headings are only available in Org buffers"))
+  (when (and (not hub/org--article-headings) (bound-and-true-p org-indent-mode))
+    (user-error "Turn off Org Indent mode before enabling article headings"))
+  (require 'org-modern)
+  (setq hub/org--article-headings (not hub/org--article-headings))
+  (hub/org--update-article-style)
+  (hub/org--refresh-styling-previews))
 
 (defconst hub/org-confluence-status-colours
   '("Grey" "Red" "Yellow" "Green" "Blue" "Purple")

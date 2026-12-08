@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="490" height="220" viewBox="0 0 490 220" role="img" aria-labelledby="title">
+  <title id="title">Article style with right-aligned gutter labels</title>
+  <!-- SCREEN: Centered Org prose column. STORY: authoring/org/org-article-style.
+       STATE: Existing wide margin, editorial type scale, no new window chrome. -->
+  <rect width="490" height="220" fill="#0d0e1c"/>
+  <use href="components.svg#organism-org-article-style-headings" x="94" y="18" width="300" height="180"/>
+  <use href="components.svg#organism-org-article-style-prose" x="94" y="18" width="300" height="180"/>
+  <g font-family="Ubuntu Mono, monospace" font-size="14" text-anchor="end" fill="#a0aea8">
+    <text x="86" y="86">H1</text>
+    <text x="86" y="150">H4</text>
+    <text x="86" y="184">H5</text>
+  </g>
+</svg>
