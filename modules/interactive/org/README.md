@@ -18,6 +18,7 @@ status: draft
 - Author-facing semantics must stay separate from class-specific visual styling.
 - Graphical, file-backed Org editing buffers and the right-hand Org context panel use proportional text. Spacing-sensitive source text, including tables and code, stays monospaced under the configured theme. Typography changes neither the stored document nor its exports.
 - `M-x hub/org-toggle-task-styling` toggles fixed-pitch TODO and tag labels and checkbox symbols in the current Org editing buffer. Ordinary Org presentation remains the default; the preview leaves table and block styling, other buffers, the agenda, and saved source unchanged.
+- `M-x hub/org-toggle-article-headings` hides the full heading prefix in the current unindented Org editing buffer so headings share the prose margin. Heading typography and folding remain available, and the original markers are still in the source. Article headings and task styling can be toggled independently.
 - `status:` and legacy `confluence-status:` links display colour-coded status labels in Org. Uppercase chip display is presentation only: the stored label and original protocol remain unchanged.
 - Export behavior should be testable from tracked specimens and textual assertions before relying on visual inspection.
 - Writing helpers should not make batch loads or isolated authoring tests depend on optional interactive packages unless guarded.

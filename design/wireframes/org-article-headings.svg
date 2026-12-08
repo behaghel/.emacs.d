@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="294" viewBox="0 0 880 294" role="img" aria-labelledby="title">
+  <title id="title">Compare default Org heading offsets and flush-left article headings</title>
+  <!-- SCREEN: Two views of one Org prose column. STORY: authoring/org/org-article-headings.
+       STATE: native heading display at left; article headings at right.
+       The text origin is x=24 in each column. Only heading prefixes change. -->
+  <defs>
+    <g id="article-paragraphs" font-family="ETBembo, Georgia, serif" font-size="16" fill="#c4c8d4">
+      <text x="24" y="112">The first observations are ready for review.</text>
+      <text x="24" y="188">A second paragraph stays at the same margin.</text>
+      <text x="24" y="258">Depth is a property of the outline, not the page.</text>
+    </g>
+  </defs>
+  <rect width="880" height="294" fill="#0d0e1c"/>
+  <path d="M440 0V294" stroke="#40485c"/>
+  <g fill="#9ba5ba" font-family="Ubuntu Mono, monospace" font-size="14">
+    <text x="24" y="32">Ordinary Org</text>
+    <text x="464" y="32">Article headings</text>
+  </g>
+  <g fill="#f3ece3" font-family="ETBembo, Georgia, serif" font-weight="bold">
+    <text x="24" y="82" font-size="22">* Field notes</text>
+    <text x="34" y="158" font-size="19">* Observations</text>
+    <text x="44" y="228" font-size="17">* The second visit</text>
+    <text x="464" y="82" font-size="22">Field notes</text>
+    <text x="464" y="158" font-size="19">Observations</text>
+    <text x="464" y="228" font-size="17">The second visit</text>
+  </g>
+  <use href="#article-paragraphs"/>
+  <use href="#article-paragraphs" x="440"/>
+</svg>

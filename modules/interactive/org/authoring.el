@@ -23,21 +23,57 @@
     (dolist (face '(org-modern-todo org-modern-done org-modern-tag))
       (set-face-attribute face nil :family family))))
 
+(defvar-local hub/org--task-styling nil
+  "Whether to preview Org Modern task markup in this buffer.")
+
+(defvar-local hub/org--article-headings nil
+  "Whether to hide the full heading prefix in this buffer.")
+
+(defconst hub/org--article-heading-keywords
+  '(("^\\*+ " (0 '(face nil display ""))))
+  "Font-lock rule that hides the stars and separator without folding them.")
+
+(defun hub/org--refresh-styling-previews ()
+  "Apply the active styling previews without enabling other Org Modern features."
+  ;; Org Modern constructs its font-lock rules on activation.
+  (font-lock-remove-keywords nil hub/org--article-heading-keywords)
+  (when (bound-and-true-p org-modern-mode)
+    (org-modern-mode -1))
+  (when (or hub/org--task-styling hub/org--article-headings)
+    (dolist (option '(org-modern-star org-modern-hide-stars
+				      org-modern-timestamp org-modern-table
+				      org-modern-priority org-modern-list org-modern-horizontal-rule
+				      org-modern-block-name org-modern-block-fringe org-modern-keyword
+				      org-modern-footnote org-modern-internal-target
+				      org-modern-radio-target org-modern-progress))
+      (set (make-local-variable option) nil))
+    (dolist (option '(org-modern-todo org-modern-tag org-modern-checkbox))
+      (set (make-local-variable option)
+	   (and hub/org--task-styling (default-value option))))
+    (org-modern-mode 1)
+    ;; Org folding skips headings whose first character is invisible.
+    (when hub/org--article-headings
+      (font-lock-add-keywords nil hub/org--article-heading-keywords 'append))))
+
 (defun hub/org-toggle-task-styling ()
   "Toggle Org Modern TODO labels, tags, and checkboxes in this buffer."
   (interactive)
   (unless (derived-mode-p 'org-mode)
     (user-error "Task styling is only available in Org buffers"))
   (require 'org-modern)
-  (if (bound-and-true-p org-modern-mode)
-      (org-modern-mode -1)
-    (dolist (option '(org-modern-star org-modern-hide-stars org-modern-timestamp
-				      org-modern-table org-modern-priority org-modern-list
-				      org-modern-horizontal-rule org-modern-block-name
-				      org-modern-block-fringe org-modern-keyword org-modern-footnote
-				      org-modern-internal-target org-modern-radio-target org-modern-progress))
-      (set (make-local-variable option) nil))
-    (org-modern-mode 1)))
+  (setq hub/org--task-styling (not hub/org--task-styling))
+  (hub/org--refresh-styling-previews))
+
+(defun hub/org-toggle-article-headings ()
+  "Toggle flush-left heading titles without changing the Org source."
+  (interactive)
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Article headings are only available in Org buffers"))
+  (when (and (not hub/org--article-headings) (bound-and-true-p org-indent-mode))
+    (user-error "Turn off Org Indent mode before enabling article headings"))
+  (require 'org-modern)
+  (setq hub/org--article-headings (not hub/org--article-headings))
+  (hub/org--refresh-styling-previews))
 
 (defconst hub/org-confluence-status-colours
   '("Grey" "Red" "Yellow" "Green" "Blue" "Purple")

@@ -111,5 +111,81 @@
 	 (should (equal (buffer-substring-no-properties (point-min) (point-max)) text))
 	 (should-not (buffer-modified-p)))))))
 
+(ert-deftest hub/org-article-headings-hide-prefixes-without-changing-the-outline ()
+  "Article headings align with body text while still folding as Org headings."
+  (skip-unless (require 'org-modern nil t))
+  (hub-org-authoring-test--with-buffer
+   (let ((text "* Field notes\nFirst paragraph.\n\n*** Second visit\nMore prose.\n"))
+     (insert text)
+     (set-buffer-modified-p nil)
+     (call-interactively #'hub/org-toggle-article-headings)
+     (font-lock-ensure)
+     (dolist (heading '("* " "*** "))
+       (goto-char (point-min))
+       (re-search-forward (concat "^" (regexp-quote heading)))
+       (should-not (invisible-p (point)))
+       (should (eq (get-text-property (point) 'face)
+		   (if (equal heading "* ") 'org-level-1 'org-level-3)))
+       (should-not (get-text-property (point) 'line-prefix))
+       (cl-loop for pos from (line-beginning-position) below (point)
+		do (should (equal (get-text-property pos 'display) ""))
+		do (should-not (invisible-p pos)))
+       (forward-line)
+       (should-not (get-text-property (point) 'line-prefix)))
+     (goto-char (point-min))
+     (org-cycle)
+     (should (invisible-p (line-beginning-position 2)))
+     (org-show-all)
+     (call-interactively #'hub/org-toggle-article-headings)
+     (font-lock-ensure)
+     (should-not (get-text-property (point-min) 'display))
+     (should (equal (buffer-substring-no-properties (point-min) (point-max)) text))
+     (should-not (buffer-modified-p)))))
+
+(ert-deftest hub/org-article-headings-tab-folds-and-reopens-from-the-title ()
+  "TAB recognizes a displayed heading in the middle of a document."
+  (skip-unless (require 'org-modern nil t))
+  (save-window-excursion
+    (hub-org-authoring-test--with-buffer
+     (switch-to-buffer (current-buffer))
+     (insert "* First heading\nFirst body\n\n** Second heading\nSecond body\n\n* Third heading\nThird body\n")
+     (call-interactively #'hub/org-toggle-article-headings)
+     (font-lock-ensure)
+     (goto-char (point-min))
+     (search-forward "Second heading")
+     (backward-word 2)
+     (let ((body (line-beginning-position 2))
+	   (key (kbd "<tab>")))
+       (ert-info ((format "TAB binding: %S" (key-binding key)))
+		 (execute-kbd-macro key)
+		 (should (org-invisible-p body t))
+		 (execute-kbd-macro key)
+		 (should-not (invisible-p body)))))))
+
+(ert-deftest hub/org-article-headings-requires-unindented-org ()
+  "Do not enable the article preview when Org Indent controls alignment."
+  (hub-org-authoring-test--with-buffer
+   (org-indent-mode 1)
+   (should-error (call-interactively #'hub/org-toggle-article-headings) :type 'user-error)
+   (should (bound-and-true-p org-indent-mode))))
+
+(ert-deftest hub/org-article-headings-and-task-styling-toggle-independently ()
+  "Each preview works alone, and disabling one preserves the other."
+  (skip-unless (require 'org-modern nil t))
+  (hub-org-authoring-test--with-buffer
+   (insert "* TODO Review the draft :writing:\n- [ ] Check the title\n")
+   (let ((todo (+ (point-min) 2)))
+     (dolist (case '((hub/org-toggle-article-headings t nil)
+		     (hub/org-toggle-task-styling t t)
+		     (hub/org-toggle-article-headings nil t)
+		     (hub/org-toggle-article-headings t t)
+		     (hub/org-toggle-task-styling t nil)
+		     (hub/org-toggle-article-headings nil nil)))
+       (pcase-let ((`(,toggle ,prefix-hidden ,badge-visible) case))
+	 (call-interactively toggle)
+	 (font-lock-ensure)
+	 (should (eq (equal (get-text-property (point-min) 'display) "") prefix-hidden))
+	 (should (eq (eq (get-text-property todo 'face) 'org-modern-todo) badge-visible)))))))
+
 (provide 'org-authoring-test)
 ;;; org-authoring-test.el ends here
