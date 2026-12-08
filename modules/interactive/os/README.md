@@ -15,3 +15,4 @@ status: draft
 - OS-specific behavior should stay isolated from portable interactive configuration.
 - Platform tweaks must preserve shared keybinding semantics unless explicitly documented.
 - Missing platform facilities should not break startup on other systems.
+- Loading `ffap` in a macOS interactive session does not run C or C++ compilers to initialize header lookup. It searches configured paths or local SDK and conventional include directories. Explicit user values, including an empty search path, take precedence.

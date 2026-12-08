@@ -97,7 +97,9 @@ domains:
       os-integration:
         description: Operating-system-specific interactive integration.
         type: core
-        code: [modules/interactive/os/]
+        code:
+          - modules/interactive/os/
+          - test/interactive-foundation/os-integration/
 
   development:
     kind: group
