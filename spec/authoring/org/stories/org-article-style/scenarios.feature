@@ -25,3 +25,17 @@ Feature: Write in a quiet article palette without losing outline depth
     When the window becomes too narrow for a gutter label
     Then the level label appears directly before the heading instead of being clipped
     And I can still fold and reopen the section
+
+  @wireframe:org-article-style.svg
+  Scenario Outline: Open a note or an article with its writing style already active
+    Given I have an unindented Org document that is <kind>
+    When I first display it in a graphical editing window
+    Then I see the Article palette and level labels without invoking a command
+    When I toggle Article style off and switch away and back
+    Then the buffer remains in ordinary Org presentation for the rest of that visit
+    And its source and export settings are unchanged
+
+    Examples:
+      | kind                                      |
+      | a Denote Org note                         |
+      | declared with LATEX_CLASS hub-article     |

@@ -240,5 +240,40 @@
 	   (should (equal (buffer-substring-no-properties (point-min) (point-max)) source))
 	   (should-not (buffer-modified-p))))))))
 
+(ert-deftest hub/org-article-style-defaults-on-first-graphical-display ()
+  "Only Denote notes and explicitly marked articles opt in on display."
+  (skip-unless (require 'org-modern nil t))
+  (let ((directory (make-temp-file "article-style-" t)))
+    (unwind-protect
+	(save-window-excursion
+	  (dolist (case '(("20261017T031500--a-note.org" "" t)
+			  ("essay.org" "#+LaTeX_Class: hub-article\n" t)
+			  ("ordinary.org" "" nil)
+			  ("work.org" "#+LATEX_CLASS: veriff\n" nil)
+			  ("example.org" "#+begin_example\n#+LATEX_CLASS: hub-article\n#+end_example\n" nil)
+			  ("draft.comments.org" "#+LATEX_CLASS: hub-article\n" nil)
+			  ("indented.org" "#+STARTUP: indent\n#+LATEX_CLASS: hub-article\n" nil)))
+	    (pcase-let* ((`(,name ,header ,expected) case)
+			 (file (expand-file-name name directory))
+			 (source (concat header "\n* Heading\nA paragraph.\n")))
+	      (with-temp-file file (insert source))
+	      (let ((buffer (find-file-noselect file)))
+		(unwind-protect
+		    (with-current-buffer buffer
+		      (should-not hub/org--article-headings)
+		      (switch-to-buffer buffer)
+		      (cl-letf (((symbol-function 'display-graphic-p) (lambda (&optional _) t))
+				((symbol-function 'window-font-width) (lambda (&rest _) (frame-char-width))))
+			(run-hook-with-args 'pre-redisplay-functions (selected-window))
+			(should (eq hub/org--article-headings expected))
+			(when expected
+			  (call-interactively #'hub/org-toggle-article-headings)
+			  (run-hook-with-args 'pre-redisplay-functions (selected-window))
+			  (should-not hub/org--article-headings)))
+		      (should-not (buffer-modified-p))
+		      (should (equal (buffer-substring-no-properties (point-min) (point-max)) source)))
+		  (kill-buffer buffer))))))
+      (delete-directory directory t))))
+
 (provide 'org-authoring-test)
 ;;; org-authoring-test.el ends here
