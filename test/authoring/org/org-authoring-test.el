@@ -62,5 +62,51 @@
        (should (equal (get-text-property (1- (point)) 'display) "READY BÉPO 😀"))
        (should (equal (buffer-substring-no-properties (point-min) (point-max)) source))))))
 
+(ert-deftest hub/org-task-styling-rejects-non-org-buffers ()
+  "The task preview is not available in other editing modes."
+  (with-temp-buffer
+    (should-error (call-interactively #'hub/org-toggle-task-styling) :type 'user-error)))
+
+(ert-deftest hub/org-task-styling-previews-only-task-markup ()
+  "Compare native and preview styles without editing the task document."
+  (skip-unless (require 'org-modern nil t))
+  (let ((text (concat "* TODO Review the draft :writing:\n"
+		      "- [ ] Check the title\n\n"
+		      "| Name | Qty |\n|------+-----|\n| A    |   2 |\n\n"
+		      "#+begin_example\n  Untouched indentation\n#+end_example\n")))
+    (hub-org-authoring-test--with-buffer
+     (insert text)
+     (set-buffer-modified-p nil)
+     (let* ((position-of (lambda (literal)
+			   (save-excursion
+			     (goto-char (point-min))
+			     (search-forward literal)
+			     (match-beginning 0))))
+	    (check (funcall position-of "[ ]"))
+	    (tag (funcall position-of "writing:"))
+	    (todo (funcall position-of "TODO"))
+	    (plain (mapcar position-of '("* " "- " "| Name" "#+begin_example")))
+	    (appearance (lambda (positions)
+			  (mapcar (lambda (pos)
+				    (mapcar (lambda (property) (get-text-property pos property))
+					    '(face display invisible wrap-prefix line-prefix)))
+				  positions))))
+       (font-lock-ensure)
+       (let ((original-plain (funcall appearance plain))
+	     (original-task (funcall appearance (list todo tag check))))
+	 (call-interactively #'hub/org-toggle-task-styling)
+	 (font-lock-ensure)
+	 (should (eq (get-text-property todo 'face) 'org-modern-todo))
+	 (should (eq (get-text-property tag 'face) 'org-modern-tag))
+	 (should (equal (get-text-property check 'display) "□"))
+	 (should (equal (funcall appearance plain) original-plain))
+	 (hub-org-authoring-test--with-buffer
+	  (should-not (bound-and-true-p org-modern-mode)))
+	 (call-interactively #'hub/org-toggle-task-styling)
+	 (font-lock-ensure)
+	 (should (equal (funcall appearance (list todo tag check)) original-task))
+	 (should (equal (buffer-substring-no-properties (point-min) (point-max)) text))
+	 (should-not (buffer-modified-p)))))))
+
 (provide 'org-authoring-test)
 ;;; org-authoring-test.el ends here

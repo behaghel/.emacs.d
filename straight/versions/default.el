@@ -87,6 +87,7 @@
  ("org-cliplink" . "13e0940b65d22bec34e2de4bc8cba1412a7abfbc")
  ("org-download" . "c8be2611786d1d8d666b7b4f73582de1093f25ac")
  ("org-drill" . "bf8fe812d44a3ce3e84361fb39b8ef28ca10fd0c")
+ ("org-modern" . "8775389d085a4ebdf77856b8f86ab4d9679fc55e")
  ("org-msg" . "327768e2c38020f6ea44730e71f2a62f3f0ce3bd")
  ("org-re-reveal" . "9f09f2100a77e0dabe2c0d89bb62b29d96ab0206")
  ("origami.el" . "e558710a975e8511b9386edc81cd6bdd0a5bda74")

@@ -17,6 +17,22 @@
 
 (add-hook 'org-mode-hook #'hub/org-setup-proportional-text)
 
+(defun hub/org-toggle-task-styling ()
+  "Toggle Org Modern TODO labels, tags, and checkboxes in this buffer."
+  (interactive)
+  (unless (derived-mode-p 'org-mode)
+    (user-error "Task styling is only available in Org buffers"))
+  (require 'org-modern)
+  (if (bound-and-true-p org-modern-mode)
+      (org-modern-mode -1)
+    (dolist (option '(org-modern-star org-modern-hide-stars org-modern-timestamp
+				      org-modern-table org-modern-priority org-modern-list
+				      org-modern-horizontal-rule org-modern-block-name
+				      org-modern-block-fringe org-modern-keyword org-modern-footnote
+				      org-modern-internal-target org-modern-radio-target org-modern-progress))
+      (set (make-local-variable option) nil))
+    (org-modern-mode 1)))
+
 (defconst hub/org-confluence-status-colours
   '("Grey" "Red" "Yellow" "Green" "Blue" "Purple")
   "Confluence status colours offered by Org authoring shortcuts.")

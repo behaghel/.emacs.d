@@ -9,6 +9,10 @@
 
 (use-package org-re-reveal :defer t)
 
+(use-package org-modern
+  :straight (:type git :host github :repo "minad/org-modern")
+  :defer t)
+
 (defvar hub/org-background-agenda-render-p nil
   "Non-nil while rendering Org agenda data for non-interactive consumers.")
 
