@@ -10,6 +10,13 @@
 (require 'hub-org-callout)
 (require 'subr-x)
 
+(defun hub/org-setup-proportional-text ()
+  "Use proportional prose when visiting an Org file in graphical Emacs."
+  (when (and buffer-file-name (display-graphic-p))
+    (variable-pitch-mode 1)))
+
+(add-hook 'org-mode-hook #'hub/org-setup-proportional-text)
+
 (defconst hub/org-confluence-status-colours
   '("Grey" "Red" "Yellow" "Green" "Blue" "Purple")
   "Confluence status colours offered by Org authoring shortcuts.")

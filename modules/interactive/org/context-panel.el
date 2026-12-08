@@ -221,8 +221,20 @@
 	    (when (fboundp 'visual-fill-column--set-margins)
 	      (visual-fill-column--set-margins window))))))))
 
+(defun hub/context-panels--setup-proportional-text ()
+  "Use proportional text in the graphical Org side panel."
+  (when (and (buffer-live-p context-panels-current-source-buffer)
+	     (with-current-buffer context-panels-current-source-buffer
+	       (derived-mode-p 'org-mode))
+	     (window-live-p context-panels-current-panel-window))
+    (with-current-buffer context-panels-current-panel-buffer
+      (variable-pitch-mode
+       (if (display-graphic-p (window-frame context-panels-current-panel-window)) 1 -1)))))
+
 (add-hook 'context-panels-after-side-panel-open-hook
 	  #'hub/context-panels--dock-prose)
+(add-hook 'context-panels-after-side-panel-open-hook
+	  #'hub/context-panels--setup-proportional-text)
 (add-hook 'context-panels-before-side-panel-close-hook
 	  #'hub/context-panels--restore-prose-docking)
 
