@@ -7,6 +7,8 @@
 
 (require 'hub-utils)
 
+(require 'hub-denote)
+(require 'hub-noise)
 (require 'hub-org-callout)
 (require 'face-remap)
 (require 'subr-x)
@@ -81,8 +83,10 @@
 	   (layout (list window margin char-width text-scale-mode-amount)))
       (unless (equal layout hub/org--article-gutter-layout)
 	(setq hub/org--article-gutter-layout layout)
-	(let ((columns (/ (* margin char-width)
-			  (max 1 (window-font-width window 'hub/org-article-gutter)))))
+	(let ((columns (if (zerop margin)
+			   0
+			 (/ (* margin char-width)
+			    (max 1 (window-font-width window 'hub/org-article-gutter))))))
 	  (unless (equal columns hub/org--article-gutter-columns)
 	    (setq hub/org--article-gutter-columns columns)
 	    (font-lock-flush)))))))
@@ -103,30 +107,31 @@
   '(("^\\(\\*+\\) " (0 (list 'face nil 'display (hub/org--article-heading-display)))))
   "Replace heading prefixes for display without marking headings invisible.")
 
-(defun hub/org--update-article-style ()
-  "Apply or remove the graphical Article palette and gutter in this buffer."
+(defun hub/org--update-article-style (window)
+  "Apply or remove Article colours and gutter for the buffer shown in WINDOW."
   (mapc #'face-remap-remove-relative hub/org--article-face-cookies)
   (remove-hook 'pre-redisplay-functions #'hub/org--update-article-gutter t)
   (setq hub/org--article-face-cookies nil
 	hub/org--article-gutter-layout nil
 	hub/org--article-gutter-columns nil)
-  (when (and hub/org--article-headings (display-graphic-p))
-    (let ((body-size (face-attribute 'default :height nil t))
-	  (family (face-attribute 'variable-pitch :family nil 'default)))
-      (push (face-remap-add-relative 'default 'hub/org-article-ink)
-	    hub/org--article-face-cookies)
-      (dolist (face '(org-link org-footnote))
-	(push (face-remap-add-relative face 'hub/org-article-accent)
-	      hub/org--article-face-cookies))
-      (pcase-dolist (`(,face ,scale ,weight) hub/org--article-heading-scale)
-	(push (face-remap-add-relative face 'hub/org-article-heading-ink
-				       (list :family family :height (round (* body-size scale))
-					     :weight weight))
-	      hub/org--article-face-cookies)))
-    (setq hub/org--article-gutter-columns 0)
-    (when-let* ((window (get-buffer-window (current-buffer) t)))
-      (hub/org--update-article-gutter window))
-    (add-hook 'pre-redisplay-functions #'hub/org--update-article-gutter nil t)))
+  (let ((frame (and window (window-frame window))))
+    (when (and hub/org--article-headings (display-graphic-p frame))
+      (let ((body-size (face-attribute 'default :height frame t))
+	    (family (face-attribute 'variable-pitch :family frame 'default)))
+	(push (face-remap-add-relative 'default 'hub/org-article-ink)
+	      hub/org--article-face-cookies)
+	(dolist (face '(org-link org-footnote))
+	  (push (face-remap-add-relative face 'hub/org-article-accent)
+		hub/org--article-face-cookies))
+	(pcase-dolist (`(,face ,scale ,weight) hub/org--article-heading-scale)
+	  (push (face-remap-add-relative face 'hub/org-article-heading-ink
+					 (list :family family :height (round (* body-size scale))
+					       :weight weight))
+		hub/org--article-face-cookies)))
+      (setq hub/org--article-gutter-columns 0)
+      (when window
+	(hub/org--update-article-gutter window))
+      (add-hook 'pre-redisplay-functions #'hub/org--update-article-gutter nil t))))
 
 (defun hub/org--refresh-styling-previews ()
   "Apply the active styling previews without enabling other Org Modern features."
@@ -159,6 +164,47 @@
   (setq hub/org--task-styling (not hub/org--task-styling))
   (hub/org--refresh-styling-previews))
 
+(defun hub/org--set-article-style (enabled window)
+  "Set Article style to ENABLED in the Org buffer shown in WINDOW."
+  (setq hub/org--article-headings enabled)
+  (hub/org--update-article-style window)
+  (hub/org--refresh-styling-previews))
+
+(defun hub/org--declares-article-class-p ()
+  "Return non-nil if this Org file declares the `hub-article' LaTeX class.
+Read the first nonempty declaration in this buffer without following setup files."
+  (save-excursion
+    (save-restriction
+      (widen)
+      (goto-char (point-min))
+      (let ((case-fold-search t))
+	(catch 'class
+	  (while (re-search-forward "^[ \t]*#\\+LATEX_CLASS:[ \t]*" nil t)
+	    (let* ((element (org-element-at-point))
+		   (value (and (org-element-type-p element 'keyword)
+			       (equal (org-element-property :key element) "LATEX_CLASS")
+			       (org-element-property :value element))))
+	      (when (and value (not (string-empty-p (string-trim value))))
+		(throw 'class (equal (string-trim value) "hub-article")))))
+	  nil)))))
+
+(defun hub/org--apply-article-default (window)
+  "Choose the default Article style at the first graphical display in WINDOW."
+  (when (display-graphic-p (window-frame window))
+    (remove-hook 'pre-redisplay-functions #'hub/org--apply-article-default t)
+    (when (and (not (bound-and-true-p org-indent-mode))
+	       (or (hub/denote-source-note-file-p buffer-file-name)
+		   (hub/org--declares-article-class-p))
+	       (require 'org-modern nil t))
+      (hub/org--set-article-style t window))))
+
+(defun hub/org--queue-article-default ()
+  "Defer selecting an Article default until an authored Org file is displayed."
+  (when (and buffer-file-name (not (hub/noise-file-p buffer-file-name)))
+    (add-hook 'pre-redisplay-functions #'hub/org--apply-article-default nil t)))
+
+(add-hook 'org-mode-hook #'hub/org--queue-article-default)
+
 (defun hub/org-toggle-article-headings ()
   "Toggle Article typography and heading labels without changing Org source."
   (interactive)
@@ -167,9 +213,9 @@
   (when (and (not hub/org--article-headings) (bound-and-true-p org-indent-mode))
     (user-error "Turn off Org Indent mode before enabling article headings"))
   (require 'org-modern)
-  (setq hub/org--article-headings (not hub/org--article-headings))
-  (hub/org--update-article-style)
-  (hub/org--refresh-styling-previews))
+  (remove-hook 'pre-redisplay-functions #'hub/org--apply-article-default t)
+  (hub/org--set-article-style (not hub/org--article-headings)
+			      (get-buffer-window (current-buffer) t)))
 
 (defconst hub/org-confluence-status-colours
   '("Grey" "Red" "Yellow" "Green" "Blue" "Purple")
