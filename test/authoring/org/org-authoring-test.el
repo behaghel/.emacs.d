@@ -98,6 +98,9 @@
 	 (font-lock-ensure)
 	 (should (eq (get-text-property todo 'face) 'org-modern-todo))
 	 (should (eq (get-text-property tag 'face) 'org-modern-tag))
+	 (dolist (face '(org-modern-todo org-modern-done org-modern-tag))
+	   (should (equal (face-attribute face :family)
+			  (face-attribute 'fixed-pitch :family nil 'default))))
 	 (should (equal (get-text-property check 'display) "□"))
 	 (should (equal (funcall appearance plain) original-plain))
 	 (hub-org-authoring-test--with-buffer

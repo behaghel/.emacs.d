@@ -8,7 +8,8 @@ Feature: Preview task styling in one Org document
   Scenario: Toggle task styling while editing an Org document
     Given I have an Org document with TODO headings, tags, checkboxes, tables, and code
     When I toggle the task styling preview in that buffer
-    Then TODO states and tags appear as labels and checkboxes as symbols
+    Then TODO states and tags appear as fixed-pitch labels and checkboxes as symbols
+    And heading text and prose keep their existing typefaces
     And bullets, table separators and block delimiters look as they did before
     And no other buffer or saved source changes
     When I toggle the preview off

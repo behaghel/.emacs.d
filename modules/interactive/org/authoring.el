@@ -17,6 +17,12 @@
 
 (add-hook 'org-mode-hook #'hub/org-setup-proportional-text)
 
+(with-eval-after-load 'org-modern
+  ;; Match the fixed-pitch family without overriding the labels' size or weight.
+  (let ((family (face-attribute 'fixed-pitch :family nil 'default)))
+    (dolist (face '(org-modern-todo org-modern-done org-modern-tag))
+      (set-face-attribute face nil :family family))))
+
 (defun hub/org-toggle-task-styling ()
   "Toggle Org Modern TODO labels, tags, and checkboxes in this buffer."
   (interactive)
