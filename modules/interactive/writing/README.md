@@ -18,5 +18,5 @@ status: draft
 - Snippets and auto-insert templates must keep their assets under the configured snippet/template directories.
 - Prose and markup bindings should conform to the shared Evil leader semantics.
 - Automatic writing setup may adjust buffer-local typography and wrapping, but must not change frame state such as fullscreen.
-- `hub/prose-symbols-mode` expands ASCII shorthand immediately before point to literal Unicode with `M-+` or `C-c u`. Org enables it for prose and heading text, not literal markup, source blocks, tables, links, or document metadata. Expansion is explicit and undoable; saved text, copying, and export carry the same symbol. The mode is buffer-local and can be toggled in other writing buffers.
+- `hub/prose-symbols-mode` expands ASCII shorthand to literal Unicode with `M-+` or `C-c u`: one token immediately before point, or all complete tokens in the active contiguous region. One undo restores the entire expansion. Org enables it for prose and heading text, not literal markup, source blocks, tables, links, or document metadata. Expansion is explicit and undoable; saved text, copying, and export carry the same symbol. The mode is buffer-local and can be toggled in other writing buffers.
 - Writing modules are interactive-only and must not be exposed in ordinary batch loads.

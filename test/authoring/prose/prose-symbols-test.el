@@ -8,6 +8,7 @@
 (require 'ert)
 (require 'org)
 (require 'ox-html)
+(require 'rect)
 (require 'test-helpers)
 (require 'writing/symbols)
 
@@ -72,6 +73,41 @@
       (search-forward "Draft ->")
       (call-interactively #'hub/prose-expand-symbol)
       (should (eq (char-before) ?→)))))
+
+(ert-deftest hub/prose-symbols-region-expands-prose-once-and-preserves-literal-text ()
+  "One expansion and undo operate only on complete prose tokens in the region."
+  (with-temp-buffer
+    (let* ((before "Outside ->.\n\n<")
+	   (selected (concat "=> Draft -> review; editors <-> readers.\n\n"
+			     "#+begin_src text\ninput -> output\n#+end_src\n\n"
+			     "Last != first. <-"))
+	   (after "> Outside =>.\n")
+	   (source (concat before selected after)))
+      (insert source)
+      (org-mode)
+      (buffer-enable-undo)
+      (goto-char (+ (point-min) (length before) (length selected)))
+      (set-mark (+ (point-min) (length before)))
+      (let ((transient-mark-mode t) (mark-active t))
+	(call-interactively (key-binding (kbd "M-+"))))
+      (should (equal (buffer-string)
+		     (concat before "=> Draft → review; editors ↔ readers.\n\n"
+			     "#+begin_src text\ninput -> output\n#+end_src\n\n"
+			     "Last ≠ first. <-" after)))
+      (undo-boundary)
+      (let ((last-command nil)) (undo-only 1))
+      (should (equal (buffer-string) source)))))
+
+(ert-deftest hub/prose-symbols-does-not-flatten-a-rectangular-selection ()
+  "A discontiguous selection must not be rewritten as a linear region."
+  (with-temp-buffer
+    (text-mode)
+    (insert "Input -> output.\nDraft => review.\n")
+    (set-buffer-modified-p nil)
+    (set-mark (point-min))
+    (let ((transient-mark-mode t) (mark-active t) (rectangle-mark-mode t))
+      (should-error (call-interactively #'hub/prose-expand-symbol) :type 'user-error))
+    (should-not (buffer-modified-p))))
 
 (provide 'prose-symbols-test)
 ;;; prose-symbols-test.el ends here

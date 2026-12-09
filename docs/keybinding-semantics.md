@@ -106,7 +106,7 @@ Goal: structural edits without leaving insert state, across languages.
 Notes:
 - Backed by Smartparens when available; falls back gracefully otherwise.
 - The structural hydra remains under `,c s` and localleader `; s` for discovery and motions; these insert-mode keys focus on fast edit operations.
-- In `hub/prose-symbols-mode`, `M-+` expands the ASCII shorthand just before point into Unicode without leaving Insert state. `C-c u` is the terminal-friendly fallback. Neither binding changes Org's `TAB` or Return.
+- In `hub/prose-symbols-mode`, `M-+` expands ASCII shorthand into Unicode: the token before point in Insert state, or all complete prose tokens in a contiguous selection. `C-c u` is the terminal-friendly fallback. Neither binding changes Org's `TAB` or Return.
 
 Org‑mode mapping
 - Apply the same mental model to Org elements: headline/subtree, src block, list item, table. Reuse `g` motions and `i/a` objects accordingly.

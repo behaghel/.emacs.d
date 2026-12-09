@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="590" height="185" viewBox="0 0 590 185" role="img" aria-labelledby="title">
+  <title id="title">Expand prose shorthands in an Org selection while preserving literal code</title>
+  <!-- SCREEN: Two successive states of one Org excerpt.
+       STORY: authoring/prose/prose-symbols. STATE: Active selection, then expansion.
+       The selection includes prose and its source block, but not the last line. -->
+  <rect width="590" height="185" fill="#0d0e1c"/>
+  <path d="M295 0V185" stroke="#40485c"/>
+  <rect x="16" y="42" width="261" height="105" fill="#29354c"/>
+  <g fill="#a0aea8" font-family="Ubuntu Mono, monospace" font-size="14">
+    <text x="20" y="26">Active selection</text>
+    <text x="315" y="26">After M-+ (or C-c u)</text>
+  </g>
+  <g fill="#dce8e2" font-family="ETBembo, Georgia, serif" font-size="18">
+    <text x="20" y="61">Draft -&gt; review; ready =&gt; publish.</text>
+    <text x="315" y="61">Draft → review; ready ⇒ publish.</text>
+    <text x="20" y="170">Not selected -&gt; unchanged.</text>
+    <text x="315" y="170">Not selected -&gt; unchanged.</text>
+  </g>
+  <g fill="#dce8e2" font-family="Ubuntu Mono, monospace" font-size="15">
+    <text x="20" y="94">#+begin_src text</text>
+    <text x="20" y="114">draft -&gt; review</text>
+    <text x="20" y="134">#+end_src</text>
+    <text x="315" y="94">#+begin_src text</text>
+    <text x="315" y="114">draft -&gt; review</text>
+    <text x="315" y="134">#+end_src</text>
+  </g>
+</svg>

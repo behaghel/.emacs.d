@@ -19,3 +19,12 @@ Feature: Write the same symbol that readers will see
     When I invoke symbol expansion
     Then the command reports that the context is not prose
     And the source and displayed code remain unchanged
+
+  @wireframe:prose-symbols-region.svg
+  Scenario: Expand complete shorthands in an active selection
+    Given I selected part of a document containing prose shorthands and a literal Org code example
+    When I press M-+ or C-c u
+    Then every complete shorthand in the selected prose becomes its Unicode symbol
+    And code, partial tokens and text outside the selection remain unchanged
+    When I undo the expansion
+    Then one undo restores all replaced shorthands
