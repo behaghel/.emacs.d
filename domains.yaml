@@ -141,6 +141,7 @@ domains:
           - modules/interactive/writing/
           - modules/writing/
           - insert/
+          - test/authoring/prose/
       org:
         description: Org-based authoring, settings, capture, agenda, Babel, and interactive integrations.
         type: core

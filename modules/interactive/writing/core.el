@@ -8,6 +8,7 @@
 (require 'writing/snippets)
 (require 'writing/templates)
 (require 'writing/prose)
+(require 'writing/symbols)
 (require 'writing/markup)
 
 (provide 'writing/core)

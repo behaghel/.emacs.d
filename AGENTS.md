@@ -150,6 +150,8 @@ Only ignored `devenv.local.nix`, `devenv.local.yaml`, and `.envrc.local` are lin
 - Prefer leader/localleader semantics and preserve established Bepo-aware bindings.
 - Re-assert fragile bindings in mode hooks or `with-eval-after-load` when package init order can overwrite them.
 - For mode-specific setup, use hooks and idempotent setup functions.
+- Prefer small, named minor modes as the building blocks for cohesive editing, display, or workflow behavior. Keep defaults neutral and activate them from the appropriate hooks or commands. Use buffer-local modes unless the behavior is genuinely global; disabling a mode should remove its own effects and preserve existing settings.
+- When touching legacy hooks, advice, or display helpers, look for opportunities to group behavior into a reusable minor mode with a clear on/off lifecycle. Do not wrap isolated settings just for uniformity or broaden a task into a wholesale retrofit.
 - Avoid global side effects in modules that should only affect one mode or one environment.
 - Keep discovery-friendly labels and DWIM bindings aligned with `modules/interactive/editing/keys.el` and `lisp/hub-keys.el`.
 
