@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="155" viewBox="0 0 520 155" role="img" aria-labelledby="title">
+  <title id="title">Explicit expansion stores one Unicode arrow in Org prose</title>
+  <!-- SCREEN: Two successive states of one Org excerpt.
+       STORY: authoring/prose/prose-symbols. STATE: Typed shorthand, then expansion.
+       Window layout and literal example text do not change. -->
+  <rect width="520" height="155" fill="#0d0e1c"/>
+  <path d="M260 0V155" stroke="#40485c"/>
+  <g fill="#a0aea8" font-family="Ubuntu Mono, monospace" font-size="14">
+    <text x="20" y="26">Typed shorthand</text>
+    <text x="280" y="26">After M-+ (or C-c u)</text>
+  </g>
+  <g fill="#dce8e2" font-family="ETBembo, Georgia, serif" font-size="18">
+    <text x="20" y="58">Draft -&gt; review</text>
+    <text x="280" y="58">Draft → review</text>
+  </g>
+  <g fill="#dce8e2" font-family="Ubuntu Mono, monospace" font-size="15">
+    <text x="20" y="96">#+begin_src text</text>
+    <text x="20" y="116">draft -&gt; review</text>
+    <text x="20" y="136">#+end_src</text>
+    <text x="280" y="96">#+begin_src text</text>
+    <text x="280" y="116">draft -&gt; review</text>
+    <text x="280" y="136">#+end_src</text>
+  </g>
+</svg>
