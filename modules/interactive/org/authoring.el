@@ -10,6 +10,7 @@
 (require 'hub-denote)
 (require 'hub-noise)
 (require 'hub-org-callout)
+(require 'cl-lib)
 (require 'face-remap)
 (require 'subr-x)
 
@@ -59,8 +60,8 @@
 
 (defconst hub/org--article-heading-scale
   '((org-document-title 1.65 bold)
-    (org-level-1 1.43 bold) (org-level-2 1.26 semibold)
-    (org-level-3 1.18 semibold) (org-level-4 1.10 semibold)
+    (org-level-1 1.48 bold) (org-level-2 1.32 bold)
+    (org-level-3 1.15 semibold) (org-level-4 1.05 semibold)
     (org-level-5 1.0 normal) (org-level-6 1.0 normal)
     (org-level-7 1.0 normal) (org-level-8 1.0 normal))
   "Article heading scale relative to the body size.")
@@ -74,22 +75,48 @@
 (defvar-local hub/org--article-gutter-columns nil
   "Available label-font columns, or nil outside graphical Article style.")
 
+(defvar-local hub/org--article-heading-spacing t
+  "Non-nil to add display-only space above Article headings.")
+
+(defvar-local hub/org--article-heading-spacers nil
+  "Vector of zero-width display spaces indexed by heading level minus one.")
+
+(defun hub/org--article-face-ascent (window face)
+  "Return the ascent of FACE as displayed in WINDOW."
+  (when-let* ((font (font-at 0 window (propertize "A" 'face face))))
+    (aref (query-font font) 4)))
+
+(defun hub/org--make-article-heading-spacers (window)
+  "Build first-line spacers for Article headings displayed in WINDOW."
+  (let (body)
+    (vconcat
+     (cl-mapcar (lambda (face fraction)
+		  (when-let* ((ascent (hub/org--article-face-ascent window face)))
+		    (unless body (setq body (window-font-height window)))
+		    `(space :width (0) :height (,(+ ascent (round (* body fraction))))
+			    :ascent 100)))
+		'(org-level-1 org-level-2 org-level-3) '(0.75 0.5 0.25)))))
+
 (defun hub/org--update-article-gutter (window)
-  "Reuse WINDOW's margin, refontifying only when its label capacity changes."
+  "Refresh WINDOW's gutter and spacing when its layout changes."
   ;; Choose one stable layout if the same buffer is shown in several windows.
   (when (eq window (get-buffer-window (current-buffer) t))
     (let* ((margin (or (car (window-margins window)) 0))
 	   (char-width (frame-char-width (window-frame window)))
-	   (layout (list window margin char-width text-scale-mode-amount)))
+	   (layout (list window margin char-width (frame-char-height (window-frame window))
+			 text-scale-mode-amount)))
       (unless (equal layout hub/org--article-gutter-layout)
 	(setq hub/org--article-gutter-layout layout)
 	(let ((columns (if (zerop margin)
 			   0
 			 (/ (* margin char-width)
 			    (max 1 (window-font-width window 'hub/org-article-gutter))))))
-	  (unless (equal columns hub/org--article-gutter-columns)
-	    (setq hub/org--article-gutter-columns columns)
-	    (font-lock-flush)))))))
+	  (let ((spacers (hub/org--make-article-heading-spacers window)))
+	    (unless (and (equal columns hub/org--article-gutter-columns)
+			 (equal spacers hub/org--article-heading-spacers))
+	      (setq hub/org--article-gutter-columns columns
+		    hub/org--article-heading-spacers spacers)
+	      (font-lock-flush))))))))
 
 (defun hub/org--article-heading-display ()
   "Return the display label for the heading prefix in the current match."
@@ -103,8 +130,29 @@
 	  ,(propertize (concat (make-string padding ?\s) label)
 		       'face 'hub/org-article-gutter))))))
 
+(defun hub/org--article-apply-heading-spacer ()
+  "Put the heading spacer on the space after the stars in the current match."
+  (let ((level-index (1- (- (match-end 1) (match-beginning 1))))
+	(start (match-beginning 0))
+	(space (match-end 1)))
+    (when (and hub/org--article-heading-spacing
+	       (< level-index (length hub/org--article-heading-spacers))
+	       (> start (point-min))
+	       (save-match-data
+		 (save-excursion
+		   (goto-char start)
+		   (forward-line -1)
+		   (not (looking-at-p "[ \t]*$")))))
+      (when-let* ((display (aref hub/org--article-heading-spacers level-index)))
+	;; Using the existing prefix space keeps the spacer on the first
+	;; visual line and lets Org Modern clean it up with the gutter label.
+	(put-text-property space (1+ space) 'display display))))
+  nil)
+
 (defconst hub/org--article-heading-keywords
-  '(("^\\(\\*+\\) " (0 (list 'face nil 'display (hub/org--article-heading-display)))))
+  '(("^\\(\\*+\\) "
+     (0 (list 'face nil 'display (hub/org--article-heading-display)))
+     (0 (hub/org--article-apply-heading-spacer))))
   "Replace heading prefixes for display without marking headings invisible.")
 
 (defun hub/org--update-article-style (window)
@@ -113,7 +161,8 @@
   (remove-hook 'pre-redisplay-functions #'hub/org--update-article-gutter t)
   (setq hub/org--article-face-cookies nil
 	hub/org--article-gutter-layout nil
-	hub/org--article-gutter-columns nil)
+	hub/org--article-gutter-columns nil
+	hub/org--article-heading-spacers nil)
   (let ((frame (and window (window-frame window))))
     (when (and hub/org--article-headings (display-graphic-p frame))
       (let ((body-size (face-attribute 'default :height frame t))
@@ -216,6 +265,14 @@ Read the first nonempty declaration in this buffer without following setup files
   (remove-hook 'pre-redisplay-functions #'hub/org--apply-article-default t)
   (hub/org--set-article-style (not hub/org--article-headings)
 			      (get-buffer-window (current-buffer) t)))
+
+(defun hub/org-toggle-article-heading-spacing ()
+  "Toggle display-only space above headings in the current Article buffer."
+  (interactive)
+  (unless hub/org--article-gutter-columns
+    (user-error "Enable graphical Article style before toggling heading spacing"))
+  (setq hub/org--article-heading-spacing (not hub/org--article-heading-spacing))
+  (font-lock-flush))
 
 (defconst hub/org-confluence-status-colours
   '("Grey" "Red" "Yellow" "Green" "Blue" "Purple")

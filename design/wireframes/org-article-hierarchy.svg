@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="285" viewBox="0 0 720 285" role="img" aria-labelledby="title">
+  <title id="title">Compare Article heading typography with and without space above headings</title>
+  <!-- SCREEN: Two states of the same Article buffer at an 18px body size.
+       STORY: authoring/org/org-article-style. STATE: Type only (left) and spaced (right).
+       H2 adds 11px and H3 adds 5px at a 22px body line; H3 after a blank adds nothing. -->
+  <rect width="720" height="285" fill="#0d0e1c"/>
+  <path d="M360 0v285" stroke="#40485c"/>
+  <g fill="#a0aea8" font-family="Ubuntu Mono, monospace" font-size="14">
+    <text x="24" y="27">Type contrast only</text>
+    <text x="384" y="27">Type contrast + section spacing</text>
+    <text x="24" y="124">H2</text><text x="384" y="135">H2</text>
+    <text x="24" y="151">H3</text><text x="384" y="167">H3</text>
+    <text x="24" y="218">H3</text><text x="384" y="234">H3</text>
+  </g>
+  <g font-family="ETBembo, Georgia, serif">
+    <g fill="#dce8e2" font-size="18">
+      <text x="54" y="94">We returned the next morning.</text><text x="414" y="94">We returned the next morning.</text>
+      <text x="54" y="174">The samples were still cold.</text><text x="414" y="190">The samples were still cold.</text>
+      <text x="54" y="241">We left the instruments in place.</text><text x="414" y="257">We left the instruments in place.</text>
+    </g>
+    <g fill="#b9dccd">
+      <g font-size="24" font-weight="bold">
+        <text x="54" y="124">Second visit</text><text x="414" y="135">Second visit</text>
+      </g>
+      <g font-size="21" font-weight="600">
+        <text x="54" y="151">Measurements</text><text x="414" y="167">Measurements</text>
+        <text x="54" y="218">Follow-up</text><text x="414" y="234">Follow-up</text>
+      </g>
+    </g>
+  </g>
+</svg>
