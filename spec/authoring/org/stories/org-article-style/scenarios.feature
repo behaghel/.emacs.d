@@ -19,6 +19,15 @@ Feature: Write in a quiet article palette without losing outline depth
     When I toggle Article style off
     Then ordinary heading marks, fonts and colours return
 
+  @wireframe:org-article-hierarchy.svg
+  Scenario: Compare heading hierarchy with and without section spacing
+    Given Article style is active in a graphical editing window
+    When I scan an H2 and H3 following prose or another heading
+    Then H2 is larger and bolder than H3 in the same ink
+    And H2 has a larger gap above it than H3 without padding existing blank lines
+    When I turn heading spacing off in this buffer
+    Then the extra gaps disappear without changing the type hierarchy or document text
+
   @wireframe:org-article-style-narrow.svg
   Scenario: Recognize heading levels without a wide left margin
     Given Article style is active
