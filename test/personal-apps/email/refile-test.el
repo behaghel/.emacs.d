@@ -1,4 +1,4 @@
-;;; refile-test.el --- Offline Work refile tests -*- lexical-binding: t; -*-
+;;; refile-test.el --- Offline Inbox refile tests -*- lexical-binding: t; -*-
 
 ;;; Commentary:
 ;; No real mail, provider or index is needed.
@@ -60,11 +60,36 @@
       (dolist (folder '("/work/history" "/work/recovered"))
 	(hub/mail-refile--execute 7 (list :maildir folder) "/work/archive")))))
 
-(ert-deftest hub/mail-refile-preserve-other-accounts ()
-  "Leave ordinary refile flags alone outside the work Inbox."
+(ert-deftest hub/mail-refile-account-archives ()
+  "Regenerate the basename only for the synchronized archive."
+  (let ((mu4e-mu-binary "fixture-mu") (mu4e-mu-home nil))
+    (dolist (account '("gmail" "behaghel.fr" "behaghel.org" "work"))
+      (let* ((inbox (concat "/" account "/inbox"))
+	     (target (concat "/" account "/archive"))
+	     (msg (list :maildir inbox :message-id "a@example.invalid"))
+	     (sync (equal account "behaghel.org"))
+	     (mu4e-change-filenames-when-moving (not sync))
+	     (answer (concat inbox "\n")))
+	(cl-letf (((symbol-function 'call-process)
+		   (lambda (&rest _) (insert answer) 0))
+		  ((symbol-function 'mu4e--mark-check-target) #'identity)
+		  ((symbol-function 'mu4e--server-move)
+		   (lambda (&rest args) (cons mu4e-change-filenames-when-moving args))))
+	  (should (equal (hub/mail-refile--execute 7 msg target)
+			 (list sync 7 target "+S-u-N")))
+	  (should (eq mu4e-change-filenames-when-moving (not sync)))
+	  (should-error (hub/mail-refile--execute 7 msg "/other/archive") :type 'user-error)
+	  (setq answer (concat inbox "\n/other/inbox\n"))
+	  (should-error (hub/mail-refile--execute 7 msg target) :type 'user-error)
+	  (when sync
+	    (setq answer (concat inbox "\n/behaghel.org/sent\n"))
+	    (should-error (hub/mail-refile--execute 7 msg target) :type 'user-error)))))))
+
+(ert-deftest hub/mail-refile-preserve-other-folders ()
+  "Leave ordinary refile flags alone outside configured Inboxes."
   (cl-letf (((symbol-function 'mu4e--mark-check-target) #'identity)
 	    ((symbol-function 'mu4e--server-move) #'list))
-    (should (equal (hub/mail-refile--execute 8 '(:maildir "/gmail/inbox")
+    (should (equal (hub/mail-refile--execute 8 '(:maildir "/gmail/drafts")
 					     "/gmail/archive")
 		   '(8 "/gmail/archive" "-N")))))
 

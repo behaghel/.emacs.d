@@ -63,10 +63,10 @@ cons cells (NAME . EMAIL)."
 (defvar mu4e-mu-home)
 (defvar mu4e-change-filenames-when-moving)
 
-(defun hub/mail-refile--work-only-p (id)
-  "Check that indexed copies of ID belong only to the work account.
-The mu server can propagate read flags to duplicates across accounts,
-even when moving by document number.  Use the same local index as mu4e."
+(defun hub/mail-refile--safe-copies-p (id inbox rename)
+  "Check indexed copies of ID before moving from INBOX with RENAME.
+Mu propagates flags and basename changes to duplicates even when moving
+by document number.  Never rename another copy or affect another account."
   (and (stringp id) (not (string-empty-p id))
        (not (string-match-p "[\"\\\\[:cntrl:]]" id))
        (with-temp-buffer
@@ -77,26 +77,30 @@ even when moving by document number.  Use the same local index as mu4e."
 				      (list (format "msgid:\"%s\"" id))))))
 	   (and (equal status 0)
 		(let ((folders (split-string (buffer-string) "\n" t)))
-		  (and (member "/work/inbox" folders)
-		       (seq-every-p (lambda (f) (string-prefix-p "/work/" f))
-				    folders))))))))
+		  (if rename
+		      (equal folders (list inbox))
+		    (let ((root (file-name-directory inbox)))
+		      (and (member inbox folders)
+			   (seq-every-p (lambda (f) (string-prefix-p root f))
+					folders))))))))))
 
 (defun hub/mail-refile--execute (docid msg target)
-  "Refile DOCID for MSG into TARGET, marking work Inbox mail read locally."
+  "Refile DOCID for MSG into TARGET, marking configured Inbox mail read."
   (let ((folder (plist-get msg :maildir)))
     (cond
      ((member folder '("/work/history" "/work/recovered"))
       (message "Retained copy left in place"))
-     ((equal folder "/work/inbox")
-      (unless (equal target "/work/archive")
-	(user-error "Unexpected work archive destination"))
+     ((member folder '("/work/inbox" "/gmail/inbox" "/behaghel.fr/inbox"
+		       "/behaghel.org/inbox"))
+      (unless (equal target (concat (file-name-directory folder) "archive"))
+	(user-error "Unexpected archive destination for %s" folder))
       (when (memq 'trashed (plist-get msg :flags))
 	(user-error "Cannot archive a deleted Inbox copy"))
-      (unless (hub/mail-refile--work-only-p (plist-get msg :message-id))
-	(user-error "Cannot isolate work copies; message not refiled"))
-      ;; mu also renames duplicates, stripping their isync UIDs.  Keep
-      ;; the basename: the local-only archive does not consume Inbox UIDs.
-      (let ((mu4e-change-filenames-when-moving nil))
+      ;; Only the synchronized Archive must not inherit the Inbox UID.
+      (let ((mu4e-change-filenames-when-moving (equal folder "/behaghel.org/inbox")))
+	(unless (hub/mail-refile--safe-copies-p (plist-get msg :message-id) folder
+						mu4e-change-filenames-when-moving)
+	  (user-error "Cannot safely isolate indexed copies; message not refiled"))
 	(mu4e--server-move docid (mu4e--mark-check-target target) "+S-u-N")))
      (t (mu4e--server-move docid (mu4e--mark-check-target target) "-N")))))
 
