@@ -6,6 +6,7 @@
 ;;; Code:
 
 (require 'hub-utils)
+(require 'email/mailboxes)
 (require 'seq)
 
 (defgroup hub/mu4e nil
@@ -129,18 +130,7 @@ operate within the message's account to prevent cross-account moves."
 				 (funcall (contextual-default-folder "/archive") msg))))
 	mu4e-trash-folder  (contextual-default-folder "/trash")
 	mu4e-maildir-shortcuts (or hub/mu4e-maildir-shortcuts
-				   '((:maildir "/gmail/inbox" :key ?g)
-				     (:maildir "/behaghel.fr/inbox" :key ?f)
-				     (:maildir "/behaghel.org/inbox" :key ?o)
-				     (:maildir "/work/inbox" :key ?w)
-				     (:maildir "/gmail/archive" :key ?G)
-				     (:maildir "/behaghel.fr/archive" :key ?F)
-				     (:maildir "/behaghel.org/archive" :key ?O)
-				     (:maildir "/work/archive" :key ?W)
-				     (:maildir "/gmail/sent" :key ?s)
-				     (:maildir "/behaghel.fr/sent" :key ?h)
-				     (:maildir "/behaghel.org/sent" :key ?S)
-				     (:maildir "/work/sent" :key ?m)))))
+				   (hub/mail-maildir-shortcuts))))
 
 (provide 'email/contexts)
 ;;; contexts.el ends here
