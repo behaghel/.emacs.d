@@ -266,7 +266,9 @@ domains:
         language:
           - term: Context
             meaning: Mail account or identity selection used by mu4e.
-        code: [modules/interactive/email/]
+        code:
+          - modules/interactive/email/
+          - test/personal-apps/email/
       video:
         description: Media-oriented command flows integrated into Emacs.
         type: supporting
