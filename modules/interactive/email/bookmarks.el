@@ -7,12 +7,11 @@
 
 (require 'hub-utils)
 (require 'email/noise)
-(require 'email/thread-copies)
 
 (with-eval-after-load 'mu4e
   (setq mu4e-bookmarks
-	`(
-	  (:name "Work"         :query ,hub/mail-work-inbox-query :key ?w)
+	'(
+	  (:name "Work"         :query "maildir:/work/inbox AND NOT flag:trashed" :key ?w)
 	  (:name "GMail"        :query "maildir:/gmail/inbox AND NOT flag:trashed" :key ?g)
 	  (:name "behaghel.org" :query "maildir:/behaghel.org/inbox AND NOT flag:trashed" :key ?o)
 	  (:name "behaghel.fr"  :query "maildir:/behaghel.fr/inbox AND NOT flag:trashed" :key ?f)
