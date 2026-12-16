@@ -8,6 +8,7 @@
 ;;; Code:
 
 (require 'hub-utils)
+(require 'seq)
 (require 'email/noise)
 
 (declare-function hub/mu4e-headers-mark-and-advance "email/view" (mark))
@@ -55,6 +56,61 @@ cons cells (NAME . EMAIL)."
      ((and (consp entry) (stringp (cdr entry))) (cdr entry))
      ((stringp entry) entry)
      (t nil))))
+
+;;; Archive and mark read -----------------------------------------------------
+
+(defvar mu4e-mu-binary)
+(defvar mu4e-mu-home)
+(defvar mu4e-change-filenames-when-moving)
+
+(defun hub/mail-refile--work-only-p (id)
+  "Check that indexed copies of ID belong only to the work account.
+The mu server can propagate read flags to duplicates across accounts,
+even when moving by document number.  Use the same local index as mu4e."
+  (and (stringp id) (not (string-empty-p id))
+       (not (string-match-p "[\"\\\\[:cntrl:]]" id))
+       (with-temp-buffer
+	 (let ((status (apply #'call-process mu4e-mu-binary nil t nil
+			      "find" "--fields=m"
+			      (append (when mu4e-mu-home
+					(list (concat "--muhome=" mu4e-mu-home)))
+				      (list (format "msgid:\"%s\"" id))))))
+	   (and (equal status 0)
+		(let ((folders (split-string (buffer-string) "\n" t)))
+		  (and (member "/work/inbox" folders)
+		       (seq-every-p (lambda (f) (string-prefix-p "/work/" f))
+				    folders))))))))
+
+(defun hub/mail-refile--execute (docid msg target)
+  "Refile DOCID for MSG into TARGET, marking work Inbox mail read locally."
+  (let ((folder (plist-get msg :maildir)))
+    (cond
+     ((member folder '("/work/history" "/work/recovered"))
+      (message "Retained copy left in place"))
+     ((equal folder "/work/inbox")
+      (unless (equal target "/work/archive")
+	(user-error "Unexpected work archive destination"))
+      (when (memq 'trashed (plist-get msg :flags))
+	(user-error "Cannot archive a deleted Inbox copy"))
+      (unless (hub/mail-refile--work-only-p (plist-get msg :message-id))
+	(user-error "Cannot isolate work copies; message not refiled"))
+      ;; mu also renames duplicates, stripping their isync UIDs.  Keep
+      ;; the basename: the local-only archive does not consume Inbox UIDs.
+      (let ((mu4e-change-filenames-when-moving nil))
+	(mu4e--server-move docid (mu4e--mark-check-target target) "+S-u-N")))
+     (t (mu4e--server-move docid (mu4e--mark-check-target target) "-N")))))
+
+(defun hub/mail-refile--install (marks)
+  "Return MARKS with only the refile execution action replaced."
+  (mapcar (lambda (entry)
+	    (if (eq (car entry) 'refile)
+		(cons 'refile (plist-put (copy-sequence (cdr entry)) :action
+					 #'hub/mail-refile--execute))
+	      entry))
+	  marks))
+
+(with-eval-after-load 'mu4e-mark
+  (setq mu4e-marks (hub/mail-refile--install mu4e-marks)))
 
 ;;; Spam helpers --------------------------------------------------------------
 
