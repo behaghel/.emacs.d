@@ -8,6 +8,7 @@
 ;;; Code:
 
 (require 'hub-utils)
+(require 'cl-lib)
 (require 'seq)
 (require 'email/noise)
 
@@ -63,8 +64,8 @@ cons cells (NAME . EMAIL)."
 (defvar mu4e-mu-home)
 (defvar mu4e-change-filenames-when-moving)
 
-(defun hub/mail-refile--safe-copies-p (id inbox rename)
-  "Check indexed copies of ID before moving from INBOX with RENAME.
+(defun hub/mail-refile--safe-folders (id inbox rename)
+  "Return safe indexed folders for ID before moving from INBOX with RENAME.
 Mu propagates flags and basename changes to duplicates even when moving
 by document number.  Never rename another copy or affect another account."
   (and (stringp id) (not (string-empty-p id))
@@ -77,15 +78,49 @@ by document number.  Never rename another copy or affect another account."
 				      (list (format "msgid:\"%s\"" id))))))
 	   (and (equal status 0)
 		(let ((folders (split-string (buffer-string) "\n" t)))
-		  (if rename
-		      (equal folders (list inbox))
-		    (let ((root (file-name-directory inbox)))
-		      (and (member inbox folders)
-			   (seq-every-p (lambda (f) (string-prefix-p root f))
-					folders))))))))))
+		  (when (if rename
+			    (equal folders (list inbox))
+			  (let ((root (file-name-directory inbox)))
+			    (and (member inbox folders)
+				 (seq-every-p (lambda (f) (string-prefix-p root f))
+					      folders))))
+		    folders)))))))
+
+(defvar hub/mail-refile--pending (make-hash-table :test 'equal)
+  "Pending archive confirmations and expected folders by message ID.")
+
+(defun hub/mail-refile--update (msg moved primary)
+  "Handle mu's MOVED notifications for a PRIMARY refile and its copies.
+Mu sends the archive update first, then one update per duplicate.  Use
+individual document IDs: a Message-ID move could also unflag Sent or Trash."
+  (let* ((id (plist-get msg :message-id))
+	 (job (gethash id hub/mail-refile--pending))
+	 (doc (plist-get msg :docid))
+	 (folder (plist-get msg :maildir))
+	 (flags (plist-get msg :flags)))
+    (when (and job moved (integerp doc))
+      (cond
+       (primary
+	(when (and (equal doc (plist-get job :doc))
+		   (equal folder (plist-get job :target))
+		   (memq 'seen flags) (not (memq 'flagged flags)))
+	  (setf (plist-get job :confirmed) t)))
+       ((and (plist-get job :confirmed)
+	     (member folder (plist-get job :folders))
+	     (not (memq doc (plist-get job :handled))))
+	(push doc (plist-get job :handled))
+	(setf (plist-get job :folders)
+	      (cl-remove folder (plist-get job :folders) :test #'equal :count 1))
+	(unless (plist-get job :folders)
+	  (remhash id hub/mail-refile--pending))
+	(when (and (memq 'flagged flags) (not (memq 'trashed flags)))
+	  (mu4e--server-move doc nil "-F" t)))))))
+
+(with-eval-after-load 'mu4e-headers
+  (advice-add 'mu4e~headers-update-handler :before #'hub/mail-refile--update))
 
 (defun hub/mail-refile--execute (docid msg target)
-  "Refile DOCID for MSG into TARGET, marking configured Inbox mail read."
+  "Refile DOCID for MSG into TARGET, marking Inbox mail read and unflagged."
   (let ((folder (plist-get msg :maildir)))
     (cond
      ((member folder '("/work/history" "/work/recovered"))
@@ -97,11 +132,21 @@ by document number.  Never rename another copy or affect another account."
       (when (memq 'trashed (plist-get msg :flags))
 	(user-error "Cannot archive a deleted Inbox copy"))
       ;; Only the synchronized Archive must not inherit the Inbox UID.
-      (let ((mu4e-change-filenames-when-moving (equal folder "/behaghel.org/inbox")))
-	(unless (hub/mail-refile--safe-copies-p (plist-get msg :message-id) folder
-						mu4e-change-filenames-when-moving)
+      (let* ((mu4e-change-filenames-when-moving (equal folder "/behaghel.org/inbox"))
+	     (id (plist-get msg :message-id))
+	     (folders (hub/mail-refile--safe-folders id folder mu4e-change-filenames-when-moving))
+	     (retained (seq-filter (lambda (f) (member f (list target "/work/history" "/work/recovered"))) folders)))
+	(unless folders
 	  (user-error "Cannot safely isolate indexed copies; message not refiled"))
-	(mu4e--server-move docid (mu4e--mark-check-target target) "+S-u-N")))
+	(mu4e--mark-check-target target)
+	(when retained
+	  (let ((job (list :doc docid :target target :folders retained :confirmed nil :handled nil))
+		(pending hub/mail-refile--pending))
+	    (puthash id job pending)
+	    (run-at-time 60 nil (lambda ()
+				  (when (eq job (gethash id pending))
+				    (remhash id pending))))))
+	(mu4e--server-move docid target "+S-u-N-F")))
      (t (mu4e--server-move docid (mu4e--mark-check-target target) "-N")))))
 
 (defun hub/mail-refile--install (marks)
