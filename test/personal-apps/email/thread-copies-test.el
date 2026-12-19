@@ -111,5 +111,36 @@
 	  (should (equal (hub/mail-thread--append #'identity '(normal)) '(normal)))
 	  (should (= 1 (hub/mail-thread--found #'identity 1))))))))
 
+(ert-deftest hub/mail-hide-local-trash-only ()
+  "Hide local trash and its history twin, not other accounts or explicit lookups."
+  (let ((root (make-temp-file "trash-query-" t)))
+    (unwind-protect
+	(with-temp-buffer
+	  (let* ((buf (current-buffer))
+		 (dir (expand-file-name "work/trash/cur" root))
+		 (name (concat "123.hubtrash-" (secure-hash 'sha256 "a") ".xyz,U=1:2,S"))
+		 (rows '((:maildir "/work/history" :message-id "a")
+			 (:maildir "/work/trash" :message-id "a")
+			 (:maildir "/gmail/inbox" :message-id "a")
+			 (:maildir "/work/history" :message-id "b")))
+		 rendered)
+	    (make-directory dir t)
+	    (write-region "test" nil (expand-file-name name dir) nil 'silent)
+	    (cl-letf (((symbol-function 'mu4e-get-headers-buffer) (lambda () buf))
+		      ((symbol-function 'mu4e-root-maildir) (lambda () root))
+		      ((symbol-function 'mu4e~headers-append-handler)
+		       (lambda (messages) (setq rendered messages))))
+	      (hub/mail-thread--find '("subject:test" t :date descending 50 t t))
+	      (should (equal (hub/mail-thread--append #'identity rows) (nthcdr 2 rows)))
+	      (should (= (hub/mail-thread--found #'identity 4) 2))
+	      (hub/mail-thread--find '("maildir:/work/inbox" t :date descending 1 t t))
+	      (hub/mail-thread--append #'ignore rows)
+	      (should (= (hub/mail-thread--found #'identity 4) 1))
+	      (should (equal rendered (list (nth 2 rows))))
+	      (dolist (query '("maildir:/work/trash" "maildir:\"/work/history\"" "flag:trashed"))
+		(hub/mail-thread--find (list query t :date 'descending 50 t t))
+		(should (equal (hub/mail-thread--append #'identity rows) rows))))))
+      (delete-directory root t))))
+
 (provide 'thread-copies-test)
 ;;; thread-copies-test.el ends here

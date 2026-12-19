@@ -11,6 +11,7 @@
 (require 'cl-lib)
 (require 'seq)
 (require 'email/noise)
+(require 'email/mailboxes)
 
 (declare-function hub/mu4e-headers-mark-and-advance "email/view" (mark))
 
@@ -149,16 +150,93 @@ individual document IDs: a Message-ID move could also unflag Sent or Trash."
 	(mu4e--server-move docid target "+S-u-N-F")))
      (t (mu4e--server-move docid (mu4e--mark-check-target target) "-N")))))
 
+;;; Reversible Trash ---------------------------------------------------------
+
+(defun hub/mail-guard-retained (mark msg)
+  "Reject a destructive MARK on a retained MSG before execution."
+  (when (and (memq mark '(delete trash refile move spam))
+	     (member (plist-get msg :maildir) '("/work/history" "/work/recovered")))
+    (user-error "Retained copy protected; select the operational message instead")))
+
+(defvar mu4e--mark-map)
+
+(defun hub/mail-preflight-marks ()
+  "Check resolved marks before mu4e starts executing a mixed thread."
+  (when (and (boundp 'mu4e--mark-map) (hash-table-p mu4e--mark-map))
+    (save-excursion
+      (maphash
+       (lambda (docid value)
+	 (when (memq (car value) '(trash delete refile move spam))
+	   (let ((msg (and (mu4e~headers-goto-docid docid) (mu4e-message-at-point))))
+	     (unless (and (equal (plist-get msg :docid) docid) (plist-get msg :maildir))
+	       (user-error "Stale mail selection; refresh before executing marks"))
+	     (hub/mail-guard-retained (car value) msg))))
+       mu4e--mark-map))))
+
+(defvar hub/mail-trash--index-timer nil)
+
+(defun hub/mail-trash--refresh (docid)
+  "Remove DOCID from the display and refresh the index once after the batch."
+  (unless (timerp hub/mail-trash--index-timer)
+    (setq hub/mail-trash--index-timer
+	  (run-at-time 0 nil (lambda ()
+			       (setq hub/mail-trash--index-timer nil)
+			       (mu4e-update-index-nonlazy)))))
+  (mu4e~headers-remove-handler docid))
+
+(defun hub/mail-trash--execute (docid msg target)
+  "Move only DOCID's Maildir file for MSG to its account Trash TARGET.
+Mu's rename option also strips UIDs on duplicates.  Instead, rename just
+one file and let normal index cleanup retire the old path."
+  (hub/mail-guard-retained 'trash msg)
+  (let* ((root (file-name-as-directory (expand-file-name (mu4e-root-maildir))))
+	 (folder (plist-get msg :maildir))
+	 (parts (and (stringp folder) (split-string folder "/" t)))
+	 (account (car parts))
+	 (id (plist-get msg :message-id))
+	 (src (plist-get msg :path)))
+    (unless (and (equal docid (plist-get msg :docid)) (integerp docid)
+		 (assoc account hub/mail-accounts) (= (length parts) 2)
+		 (not (member (cadr parts) '("trash" "." "..")))
+		 (equal target (concat "/" account "/trash"))
+		 (stringp id) (not (string-empty-p id))
+		 (stringp src) (not (file-remote-p src))
+		 (file-regular-p src) (not (file-symlink-p src))
+		 (not (memq 'trashed (plist-get msg :flags))))
+      (user-error "Cannot verify Trash source and destination; no move made"))
+    (let* ((box (expand-file-name (string-join parts "/") root))
+	   (dest (expand-file-name (concat account "/trash/cur") root))
+	   (name (file-name-nondirectory src))
+	   (flags (cond ((string-match ":2,\\([a-zA-Z]*\\)\\'" name) (match-string 1 name))
+			((not (string-match-p ":" name)) ""))))
+      (unless (and flags (not (string-match-p "T" flags))
+		   (member (file-name-directory src)
+			   (list (concat box "/cur/") (concat box "/new/")))
+		   (file-directory-p dest)
+		   (equal (file-truename src) src) (equal (file-truename dest) dest)
+		   (equal (file-attribute-device-number (file-attributes src))
+			  (file-attribute-device-number (file-attributes dest))))
+	(user-error "Unsafe Maildir path or missing Trash; no move made"))
+      (let* ((prefix (format "%d.hubtrash-%s." (time-convert nil 'integer)
+			     (secure-hash 'sha256 id)))
+	     (base (make-temp-name (expand-file-name prefix dest)))
+	     (letters (sort (delete-dups (cons ?S (remove ?F (string-to-list flags)))) #'<)))
+	(rename-file src (concat base ":2," (apply #'string letters)) nil)
+	(hub/mail-trash--refresh docid)))))
+
 (defun hub/mail-refile--install (marks)
-  "Return MARKS with only the refile execution action replaced."
+  "Replace only the refile and Trash actions in MARKS."
   (mapcar (lambda (entry)
-	    (if (eq (car entry) 'refile)
-		(cons 'refile (plist-put (copy-sequence (cdr entry)) :action
-					 #'hub/mail-refile--execute))
-	      entry))
+	    (let ((action (pcase (car entry)
+			    ('refile #'hub/mail-refile--execute)
+			    ('trash #'hub/mail-trash--execute))))
+	      (if action (cons (car entry) (plist-put (copy-sequence (cdr entry)) :action action))
+		entry)))
 	  marks))
 
 (with-eval-after-load 'mu4e-mark
+  (advice-add 'mu4e-mark-resolve-deferred-marks :after #'hub/mail-preflight-marks)
+  (add-hook 'mu4e-mark-execute-pre-hook #'hub/mail-guard-retained)
   (setq mu4e-marks (hub/mail-refile--install mu4e-marks)))
 
 ;;; Spam helpers --------------------------------------------------------------
@@ -167,6 +245,7 @@ individual document IDs: a Message-ID move could also unflag Sent or Trash."
   "In view buffers: move MSG to the Spam folder for its context."
   (interactive (list (and (fboundp 'mu4e-message-at-point)
 			  (mu4e-message-at-point))))
+  (hub/mail-guard-retained 'spam msg)
   (let ((target (hub/mu4e--spam-folder msg)))
     (unless target (user-error "Unable to resolve spam folder for this context"))
     (mu4e-view-move-to-folder target)))
