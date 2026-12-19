@@ -126,5 +126,66 @@
 					     "/gmail/archive")
 		   '(8 "/gmail/archive" "-N")))))
 
+(ert-deftest hub/mail-trash-single-copy ()
+  "Move only the selected file, preserving bytes and the history UID."
+  (let ((root (file-truename (make-temp-file "mail-trash-" t))) refresh)
+    (unwind-protect
+	(cl-letf (((symbol-function 'mu4e-root-maildir) (lambda () root))
+		  ((symbol-function 'hub/mail-trash--refresh)
+		   (lambda (docid) (push docid refresh))))
+	  (dolist (account '("work" "gmail" "behaghel.fr" "behaghel.org"))
+	    (let* ((base (expand-file-name account root))
+		   (src (expand-file-name "inbox/new/one,U=42:2,FRa" base))
+		   (copy (expand-file-name "history/cur/two,U=3:2,FRa" base))
+		   (trash (expand-file-name "trash/cur" base))
+		   (msg (list :docid 1 :maildir (concat "/" account "/inbox")
+			      :path src :message-id "one@example.invalid"))
+		   (target (concat "/" account "/trash"))
+		   (action (plist-get (cdar (hub/mail-refile--install
+					     '((trash :action ignore)))) :action)))
+	      (make-directory trash t)
+	      (dolist (path (list src copy))
+		(make-directory (file-name-directory path) t)
+		(write-region "Message-ID: <one@example.invalid>\n\ncontent" nil path nil 'silent))
+	      (should-error (funcall action 1 msg "/other/trash") :type 'user-error)
+	      (should-error (funcall action 2 msg target) :type 'user-error)
+	      (should (file-exists-p src))
+	      (funcall action 1 msg target)
+	      (should-not (file-exists-p src))
+	      (let ((files (directory-files trash t directory-files-no-dot-files-regexp)))
+		(should (= (length files) 1))
+		(should (string-suffix-p ":2,RSa" (car files)))
+		(should-not (string-match-p ",U=" (car files)))
+		(should (equal (secure-hash 'sha256 (with-temp-buffer (insert-file-contents copy) (buffer-string)))
+			       (secure-hash 'sha256 (with-temp-buffer (insert-file-contents (car files)) (buffer-string))))))
+	      (should-error (funcall action 1 msg target) :type 'user-error)))
+	  (should (equal refresh '(1 1 1 1))))
+      (delete-directory root t))))
+
+(ert-deftest hub/mail-protect-retained-marks ()
+  "Retained copies cannot be trashed, removed or moved by marks."
+  (dolist (folder '("/work/history" "/work/recovered"))
+    (let ((msg (list :maildir folder)))
+      (dolist (mark '(trash delete move spam refile))
+	(should-error (hub/mail-guard-retained mark msg) :type 'user-error))
+      (should-not (hub/mail-guard-retained 'read msg))))
+  (should-not (hub/mail-guard-retained 'delete '(:maildir "/work/inbox"))))
+
+(defvar mu4e--mark-map)
+
+(ert-deftest hub/mail-trash-preflight-mixed-thread ()
+  "Stop a mixed thread before its first destructive action."
+  (let ((mu4e--mark-map (make-hash-table)) current)
+    (puthash 1 '(trash . "/work/trash") mu4e--mark-map)
+    (puthash 2 '(delete) mu4e--mark-map)
+    (cl-letf (((symbol-function 'mu4e~headers-goto-docid)
+	       (lambda (doc) (setq current doc)))
+	      ((symbol-function 'mu4e-message-at-point)
+	       (lambda () (list :docid current :maildir
+				(if (= current 2) "/work/history" "/work/inbox")))))
+      (should-error (hub/mail-preflight-marks) :type 'user-error)
+      (remhash 2 mu4e--mark-map)
+      (should-not (hub/mail-preflight-marks)))))
+
 (provide 'refile-test)
 ;;; refile-test.el ends here

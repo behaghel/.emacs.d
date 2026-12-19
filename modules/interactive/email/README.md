@@ -36,6 +36,25 @@ The result limit counts rows, not copies. Later batches can improve an existing
 row. Selection never changes stored mail. Explicit Trash searches, unrelated
 queries and views that show duplicates retain native mu4e behavior.
 
+## Reversible Trash
+
+Executing `d` moves the selected file into its own account's Trash, read and
+unflagged, without setting the Maildir deleted flag. The move gives the file
+a new basename so the Trash channel can assign its own UID. It does not
+rename history copies. One local index refresh follows the batch. No expunge
+or permanent removal is requested. This is not a storage reclamation tool.
+
+While the locally marked Trash file exists, ordinary duplicate-suppressed
+mu4e results hide that account's copies of its Message-ID. A restored live
+Inbox row remains visible. Direct Trash, history and recovered folder searches
+and duplicate inspection remain available. Provider-only deletions create no
+local marker and do not hide the historical record. This display rule does
+not change raw mu queries or Herbert's index.
+
+Destructive marks (including `D`, move, spam and refile) cannot target Work
+history or recovered copies. A mixed batch containing a protected action is
+rejected before execution. `D` elsewhere still means local file removal.
+
 ## Integration Notes
 
 Email conforms to the interactive experience domain and consumes shared helpers.  Runtime code may need to locate external mu4e paths, but that probing should be explicit and measured when performance is under review.
